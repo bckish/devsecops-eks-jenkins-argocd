@@ -73,4 +73,12 @@ bash jenkins/verify.sh
 
 This builds a disposable Jenkins 2.580.3 LTS controller with the Pipeline plugin and Node 22, seeds `frontend-ci` from the repository's `Jenkinsfile`, and executes npm install, audit, tests, production build, and artifact archival. The generated lab administrator password is ephemeral. Jenkins listens on the container loopback, exposes no host ports, has no Docker socket or cloud credentials, and removes its own container and anonymous volume after verification. The current implementation uses a source snapshot baked into the local test image, not a production webhook or remote SCM checkout.
 
-Verified 29 November 2026: the real Jenkins pipeline completed with `SUCCESS` and the archived frontend HTML was downloaded and checked through its authenticated API. Deployment approvals, remote artifact registry, Jenkins backup and production distributed agents remain separate work. See [Jenkins Docker installation](https://www.jenkins.io/doc/book/installing/docker/).
+Verified 29 November 2026: the real Jenkins pipeline completed with `SUCCESS` and the archived frontend HTML was downloaded and checked through its authenticated API. Deployment approvals, remote artifact registry and production distributed agents remain separate work. See [Jenkins Docker installation](https://www.jenkins.io/doc/book/installing/docker/).
+
+### Cold Jenkins recovery
+
+```bash
+bash jenkins/verify-backup.sh
+```
+
+The drill creates a source controller and named volume, waits for build #1 to succeed, stops the controller, and takes a checksum-verified archive of its dedicated `JENKINS_HOME`. It restores to a separate new volume and starts a second controller. Seeding is idempotent so the restored build history and account are not overwritten. Verified 29 November 2026: archive checksum, restored administrator authentication, successful build #1 and byte-identical archived HTML all passed. All test volumes and containers are removed. This is a cold backup of synthetic lab state, not an encrypted off-site backup, production recovery-time result or proof of live backup consistency.
