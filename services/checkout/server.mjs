@@ -2,7 +2,11 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 
 const defaults = { payment: 'http://payment:8080', notification: 'http://notification:8080', ledger: 'http://ledger:8080', fraud: 'http://fraud:8080' };
-const routes = new Map([['/', ['index.html','text/html; charset=utf-8']], ['/app.js',['app.js','text/javascript; charset=utf-8']], ['/style.css',['style.css','text/css; charset=utf-8']]]);
+export function staticRoute(path) {
+  if (path === '/') return ['index.html', 'text/html; charset=utf-8', 'no-cache'];
+  if (/^\/assets\/[A-Za-z0-9_-]+\.(js|css)$/.test(path)) return [path.slice(1), path.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/css; charset=utf-8', 'public, max-age=31536000, immutable'];
+  return null;
+}
 
 export function handler(upstreams = defaults) {
   async function call(service, path, body) {
@@ -13,10 +17,11 @@ export function handler(upstreams = defaults) {
   return async (req,res) => {
     const send=(status,body)=>{res.writeHead(status,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(body));};
     if(req.method==='GET' && req.url==='/healthz') return send(200,{status:'ok'});
-    if(req.method==='GET' && routes.has(req.url)) {
-      const [file,type]=routes.get(req.url);
-      try {const content=await readFile(new URL(file,import.meta.url));res.writeHead(200,{'content-type':type,'content-security-policy':"default-src 'self'; object-src 'none'; base-uri 'none'",'x-content-type-options':'nosniff'});return res.end(content);}
-      catch {return send(500,{error:'asset unavailable'});}
+    const route = ['GET','HEAD'].includes(req.method) ? staticRoute(req.url) : null;
+    if(route) {
+      const [file,type,cache]=route;
+      try {const content=await readFile(new URL('dist/'+file,import.meta.url));res.writeHead(200,{'content-type':type,'content-length':content.length,'cache-control':cache,'content-security-policy':"default-src 'self'; object-src 'none'; base-uri 'none'",'x-content-type-options':'nosniff'});return res.end(req.method === 'HEAD' ? undefined : content);}
+      catch {return send(404,{error:'asset unavailable'});}
     }
     if(req.method!=='POST'||req.url!=='/api/checkout') return send(404,{error:'not found'});
     let input;
