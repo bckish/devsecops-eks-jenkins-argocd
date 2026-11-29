@@ -48,3 +48,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: bash jenkins/verify.sh
+      - run: bash jenkins/verify-backup.sh
