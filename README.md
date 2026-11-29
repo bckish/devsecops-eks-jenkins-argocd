@@ -61,6 +61,16 @@ The Git fixture has no external writer and no training code. The script waits fo
 
 26 November 2026: Go vet/race tests and Node.js notification tests passed. All five Compose services built and ran; full synthetic checkout, payment replay, conflicting amount rejection and invalid order rejection passed. Local Helm installation on Kind v1.34.3 reached five Ready deployments and the same end-to-end check passed. Headless Chrome completed the actual checkout form without page errors. Argo CD 10.20.0 reconciled disposable local revisions `1ae7df5` and `73e174c`, became Synced/Healthy, scaled checkout to two Ready replicas and restored them after deliberate drift. The complete checkout passed again on the GitOps-deployed service. An initial source connection race was resolved by a hard refresh; the repeatable script waits for ready endpoints before refreshing.
 
-GitHub Actions performs only local-runner builds and integration checks. No Jenkins controller, container scanner, remote registry, EKS deployment, real ledger, real notifications, or production availability is claimed.
+GitHub Actions performs only runner-local builds and integration checks. No container scanner, remote registry, EKS deployment, real ledger, real notifications, or production availability is claimed. The Jenkins controller exercise below is local only.
 
 29 November 2026: React/TypeScript build, static server tests, npm audit (zero reported vulnerabilities), Docker Compose end-to-end smoke and real browser checkout passed. Five deployments reached Ready in the disposable Kind v1.36.1 cluster and the full checkout smoke, including cache headers, passed again. The Kind CLI could not import images with this node's containerd configuration version; the verification used direct `ctr --namespace k8s.io images import` into the single disposable Kind node instead. No registry push or CDN deployment occurred.
+
+## Jenkins frontend CI and artifact gate
+
+```bash
+bash jenkins/verify.sh
+```
+
+This builds a disposable Jenkins 2.580.3 LTS controller with the Pipeline plugin and Node 22, seeds `frontend-ci` from the repository's `Jenkinsfile`, and executes npm install, audit, tests, production build, and artifact archival. The generated lab administrator password is ephemeral. Jenkins listens on the container loopback, exposes no host ports, has no Docker socket or cloud credentials, and removes its own container and anonymous volume after verification. The current implementation uses a source snapshot baked into the local test image, not a production webhook or remote SCM checkout.
+
+Verified 29 November 2026: the real Jenkins pipeline completed with `SUCCESS` and the archived frontend HTML was downloaded and checked through its authenticated API. Deployment approvals, remote artifact registry, Jenkins backup and production distributed agents remain separate work. See [Jenkins Docker installation](https://www.jenkins.io/doc/book/installing/docker/).
