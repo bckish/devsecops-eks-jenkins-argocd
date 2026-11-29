@@ -1,5 +1,6 @@
 """Exercise only the disposable local Compose checkout gateway."""
 import json
+import re
 import time
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
@@ -19,7 +20,13 @@ def main():
     for attempt in range(40):
         try:
             with urlopen(BASE, timeout=3) as response:
-                assert b"FinTech checkout lab" in response.read()
+                html = response.read()
+                assert b"FinTech checkout lab" in html
+                assert response.headers["Cache-Control"] == "no-cache"
+                asset = re.search(rb'/assets/[A-Za-z0-9_-]+\.js', html)
+                assert asset
+                with urlopen(Request(BASE + asset.group().decode(), method="HEAD"), timeout=3) as asset_response:
+                    assert asset_response.headers["Cache-Control"] == "public, max-age=31536000, immutable"
             value = call(payload)
             break
         except (OSError, HTTPError):

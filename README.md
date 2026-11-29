@@ -31,7 +31,7 @@ python3 scripts/smoke.py
 
 Open `http://127.0.0.1:18087`. Use only synthetic IDs starting with `demo-` and integer cents. Stop the disposable local stack with `docker compose -p fintech-demo down -v`.
 
-The mock payment and notification stores are process-local and bounded. They are not durable or transactional across replicas; keep one replica of each. The synthetic score is informational, not a payment decision; the ledger is read-only and does not record a payment. The UI is plain HTML/JavaScript, not the future React/TypeScript CDN exercise.
+The mock payment and notification stores are process-local and bounded. They are not durable or transactional across replicas; keep one replica of each. The synthetic score is informational, not a payment decision; the ledger is read-only and does not record a payment. The UI now uses React and TypeScript, compiled with Vite into hashed static assets. The HTML uses `Cache-Control: no-cache` and versioned JavaScript/CSS use immutable caching; API requests remain uncached. This is a local CDN-style artifact demonstration, not an actual CloudFront deployment.
 
 ## Kubernetes and GitOps (local only)
 
@@ -62,3 +62,5 @@ The Git fixture has no external writer and no training code. The script waits fo
 26 November 2026: Go vet/race tests and Node.js notification tests passed. All five Compose services built and ran; full synthetic checkout, payment replay, conflicting amount rejection and invalid order rejection passed. Local Helm installation on Kind v1.34.3 reached five Ready deployments and the same end-to-end check passed. Headless Chrome completed the actual checkout form without page errors. Argo CD 10.20.0 reconciled disposable local revisions `1ae7df5` and `73e174c`, became Synced/Healthy, scaled checkout to two Ready replicas and restored them after deliberate drift. The complete checkout passed again on the GitOps-deployed service. An initial source connection race was resolved by a hard refresh; the repeatable script waits for ready endpoints before refreshing.
 
 GitHub Actions performs only local-runner builds and integration checks. No Jenkins controller, container scanner, remote registry, EKS deployment, real ledger, real notifications, or production availability is claimed.
+
+29 November 2026: React/TypeScript build, static server tests, npm audit (zero reported vulnerabilities), Docker Compose end-to-end smoke and real browser checkout passed. Five deployments reached Ready in the disposable Kind v1.36.1 cluster and the full checkout smoke, including cache headers, passed again. The Kind CLI could not import images with this node's containerd configuration version; the verification used direct `ctr --namespace k8s.io images import` into the single disposable Kind node instead. No registry push or CDN deployment occurred.

@@ -30,6 +30,8 @@ jobs:
         working-directory: platform/services/payment
       - run: node --test server.test.mjs
         working-directory: platform/services/notification
+      - run: npm ci && npm audit --audit-level=high && npm test && npm run build
+        working-directory: platform/services/checkout
       - run: helm lint chart && helm template fintech chart > /dev/null
         working-directory: platform
       - run: bash -n scripts/gitops-fixture.sh && bash -n scripts/verify-gitops.sh
