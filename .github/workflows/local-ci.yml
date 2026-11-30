@@ -45,6 +45,8 @@ jobs:
         working-directory: platform
       - run: bash scripts/verify-outbox.sh
         working-directory: platform
+      - run: bash scripts/verify-telemetry.sh
+        working-directory: platform
   jenkins-local:
     runs-on: ubuntu-latest
     steps:

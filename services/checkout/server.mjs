@@ -9,13 +9,25 @@ export function staticRoute(path) {
 }
 
 export function handler(upstreams = defaults) {
+  const checkoutCounts = new Map([['success',0],['invalid',0],['conflict',0],['dependency_error',0]]);
+  const upstreamCounts = new Map();
+  let checkoutSeconds = 0;
+  const observeUpstream = (service, outcome) => { const key = `${service}:${outcome}`; upstreamCounts.set(key, (upstreamCounts.get(key) ?? 0) + 1); };
   async function call(service, path, body) {
-    const response = await fetch(upstreams[service]+path, {method:body?'POST':'GET',headers:{'content-type':'application/json'},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(5000)});
-    if (!response.ok) { const error = new Error('upstream rejected request'); error.status = response.status; throw error; }
-    return response.json();
+    try {
+      const response = await fetch(upstreams[service]+path, {method:body?'POST':'GET',headers:{'content-type':'application/json'},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(5000)});
+      if (!response.ok) { const error = new Error('upstream rejected request'); error.status = response.status; throw error; }
+      const result = await response.json(); observeUpstream(service,'ok'); return result;
+    } catch(error) { observeUpstream(service,error.status?'rejected':'unavailable'); throw error; }
   }
   return async (req,res) => {
-    const send=(status,body)=>{res.writeHead(status,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(body));};
+    const checkoutRequest = req.method==='POST' && req.url==='/api/checkout';
+    const started = performance.now();
+    const send=(status,body)=>{if(checkoutRequest){const outcome=status===200?'success':status===409?'conflict':status===502?'dependency_error':'invalid'; checkoutCounts.set(outcome,checkoutCounts.get(outcome)+1); checkoutSeconds+=(performance.now()-started)/1000;}res.writeHead(status,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(body));};
+    if(req.method==='GET' && req.url==='/metrics') {
+      const lines=['# TYPE fintech_checkout_requests_total counter', ...[...checkoutCounts].map(([outcome,count])=>`fintech_checkout_requests_total{outcome="${outcome}"} ${count}`),'# TYPE fintech_checkout_duration_seconds_sum counter',`fintech_checkout_duration_seconds_sum ${checkoutSeconds}`,'# TYPE fintech_upstream_requests_total counter', ...[...upstreamCounts].map(([key,count])=>{const [service,outcome]=key.split(':');return `fintech_upstream_requests_total{service="${service}",outcome="${outcome}"} ${count}`;})];
+      res.writeHead(200,{'content-type':'text/plain; version=0.0.4; charset=utf-8','cache-control':'no-store'});return res.end(lines.join('\n')+'\n');
+    }
     if(req.method==='GET' && req.url==='/healthz') return send(200,{status:'ok'});
     const route = ['GET','HEAD'].includes(req.method) ? staticRoute(req.url) : null;
     if(route) {

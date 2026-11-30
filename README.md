@@ -91,3 +91,15 @@ bash scripts/verify-outbox.sh
 The optional Compose overlay replaces only the base mock payment adapter with a non-root SQLite-backed service, preserving the original checkout API contract. It writes the synthetic payment and outbox row atomically and serializes local database writes; identical IDs are idempotent while conflicting amounts return HTTP 409. Kafka is reachable only inside the temporary network. The fixture sends an order through the actual React gateway API, restarts the payment service, retries the same order, deliberately repeats one acknowledged outbox event before marking it sent, and verifies a separate SQLite projection contains one entry despite two deliveries. It removes only its own test containers and volumes.
 
 Verified 30 November 2026: all six services started; the actual checkout response was identical after payment restart, a conflicting amount was rejected, the relay retried the event, and the independent ledger projection retained exactly one synthetic record. The original Java ledger remains read-only and is not replaced by the projection. The overlay is a one-record, single-relay educational fixture, not the base Helm deployment, an automatic production worker, real payment processing or distributed exactly-once delivery.
+
+The same outbox script now stops its own Kafka broker before the checkout request. The gateway succeeds using the durable payment transaction, a bounded relay attempt fails while Kafka is stopped, and the outbox remains pending. After the broker restarts, the replay and one-row downstream projection checks pass again. This verifies the controlled local broker-outage case without implying broker HA.
+
+### Checkout telemetry and controlled dependency recovery
+
+```bash
+bash scripts/verify-telemetry.sh
+```
+
+The gateway reports fixed outcome counters, cumulative duration and per-upstream outcome counters at `/metrics`, without raw paths, order IDs, amounts or feature values. An optional Compose overlay runs local Prometheus and scrapes both the gateway and synthetic fraud service. The test uses the durable payment adapter (without running its Kafka relay), stops only the created notification container, verifies HTTP 502 and retries after recovery. The cumulative error-count alert is an educational fixture, not a production alert policy.
+
+Verified 30 November 2026: the checkout metrics unit test and production build passed. The real Prometheus query API observed exactly three successful checkouts, one invalid request, one conflicting amount and one dependency error, plus five fraud predictions. Notification unavailability and payment rejection were counted separately; the local alert fired and the retry succeeded after restart. No external telemetry or notifications were sent. Production metrics access controls, distributed aggregation, tracing and SLOs remain separate follow-ups.

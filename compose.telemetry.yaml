@@ -1,0 +1,12 @@
+services:
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    command: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.path=/prometheus]
+    volumes:
+      - ./telemetry/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./telemetry/rules.yml:/etc/prometheus/rules.yml:ro
+  telemetry-probe:
+    image: python:3.13-alpine
+    profiles: [verification]
+    volumes:
+      - ./telemetry/verify.py:/verify.py:ro

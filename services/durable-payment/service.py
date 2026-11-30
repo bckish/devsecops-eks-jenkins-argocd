@@ -73,7 +73,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def relay(unmarked):
-    producer = Producer({"bootstrap.servers": "kafka:9092", "enable.idempotence": True})
+    producer = Producer({"bootstrap.servers": "kafka:9092", "enable.idempotence": True, "message.timeout.ms": 10000})
     errors = []
     db = connect()
     try:
