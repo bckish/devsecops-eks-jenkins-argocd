@@ -1,6 +1,6 @@
 FROM node:22-alpine
 WORKDIR /app
-COPY server.mjs server.test.mjs ./
+COPY server.mjs server.test.mjs trace.mjs ./
 RUN node --test server.test.mjs
 USER node
 EXPOSE 8080

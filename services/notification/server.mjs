@@ -1,9 +1,11 @@
 import { createServer } from 'node:http';
+import { startNotificationTrace, finishNotificationTrace } from './trace.mjs';
 
 export function handler() {
   const records = new Map();
   return async (req, res) => {
-    const send = (status, body) => { res.writeHead(status, {'content-type':'application/json'}); res.end(JSON.stringify(body)); };
+    const trace = req.method === 'POST' && req.url === '/notifications' ? startNotificationTrace(req.headers.traceparent) : null;
+    const send = (status, body) => { res.writeHead(status, {'content-type':'application/json'}); res.end(JSON.stringify(body)); finishNotificationTrace(trace, status); };
     if (req.method === 'GET' && req.url === '/healthz') return send(200, {status:'ok'});
     if (req.method !== 'POST' || req.url !== '/notifications') return send(404, {error:'not found'});
     try {
