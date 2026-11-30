@@ -1,0 +1,12 @@
+{
+  "uid": "fintech-checkout-local",
+  "title": "Synthetic FinTech checkout",
+  "schemaVersion": 41,
+  "tags": ["synthetic", "local"],
+  "time": {"from": "now-15m", "to": "now"},
+  "panels": [
+    {"id": 1, "type": "stat", "title": "Successful checkouts", "gridPos": {"x": 0, "y": 0, "w": 12, "h": 6}, "datasource": {"type": "prometheus", "uid": "local-prometheus"}, "targets": [{"refId": "A", "expr": "sum(fintech_checkout_requests_total{outcome=\"success\"})", "instant": true}]},
+    {"id": 2, "type": "stat", "title": "Dependency errors", "gridPos": {"x": 12, "y": 0, "w": 12, "h": 6}, "datasource": {"type": "prometheus", "uid": "local-prometheus"}, "targets": [{"refId": "A", "expr": "sum(fintech_checkout_requests_total{outcome=\"dependency_error\"})", "instant": true}]},
+    {"id": 3, "type": "timeseries", "title": "Fraud predictions", "gridPos": {"x": 0, "y": 6, "w": 24, "h": 8}, "datasource": {"type": "prometheus", "uid": "local-prometheus"}, "targets": [{"refId": "A", "expr": "fraud_predictions_total"}]}
+  ]
+}

@@ -94,6 +94,16 @@ Verified 30 November 2026: all six services started; the actual checkout respons
 
 The same outbox script now stops its own Kafka broker before the checkout request. The gateway succeeds using the durable payment transaction, a bounded relay attempt fails while Kafka is stopped, and the outbox remains pending. After the broker restarts, the replay and one-row downstream projection checks pass again. This verifies the controlled local broker-outage case without implying broker HA.
 
+### Durable Kubernetes overlay
+
+```bash
+kind create cluster --name durable-lab --image kindest/node:v1.34.3 --kubeconfig ./durable.kubeconfig
+bash scripts/verify-durable-k8s.sh ./durable.kubeconfig
+kind delete cluster --name durable-lab --kubeconfig ./durable.kubeconfig
+```
+
+The default-off Helm option `durablePayment.enabled=true` mounts a PVC on the non-root payment adapter and deploys a single Kafka StatefulSet with separate persistent storage. An explicit projector Job uses an independent PVC. Verified 30 November 2026 on local Kubernetes v1.34.3: the same checkout result survived payment pod replacement during a Kafka outage; the conflicting amount returned 409; the unsuccessful relay left one pending row. The broker recovered with its original topic, two acknowledged deliveries produced exactly one projected entry, and all three PVCs reached Bound. The test retries identical requests briefly after rollout to accommodate service endpoint convergence. This is local single-replica storage and broker recovery, not a production availability or disaster recovery demonstration.
+
 ### Checkout telemetry and controlled dependency recovery
 
 ```bash
@@ -103,3 +113,13 @@ bash scripts/verify-telemetry.sh
 The gateway reports fixed outcome counters, cumulative duration and per-upstream outcome counters at `/metrics`, without raw paths, order IDs, amounts or feature values. An optional Compose overlay runs local Prometheus and scrapes both the gateway and synthetic fraud service. The test uses the durable payment adapter (without running its Kafka relay), stops only the created notification container, verifies HTTP 502 and retries after recovery. The cumulative error-count alert is an educational fixture, not a production alert policy.
 
 Verified 30 November 2026: the checkout metrics unit test and production build passed. The real Prometheus query API observed exactly three successful checkouts, one invalid request, one conflicting amount and one dependency error, plus five fraud predictions. Notification unavailability and payment rejection were counted separately; the local alert fired and the retry succeeded after restart. No external telemetry or notifications were sent. Production metrics access controls, distributed aggregation, tracing and SLOs remain separate follow-ups.
+
+### Local Grafana dashboard and Jaeger trace
+
+```bash
+bash scripts/verify-observability.sh
+```
+
+The optional Compose overlay adds Jaeger 2.23.0 and Grafana 13.3.2 with provisioned local data sources and a three-panel checkout dashboard. Trace collection is disabled by default. The gateway sends four fixed client spans and one checkout server span, propagates W3C trace context to the durable payment adapter, and the adapter emits its server span. Only fixed operation names and status are exported; no checkout identifiers, amounts or model features are sent. All services are internal to the temporary network; the Grafana administrator password is generated for the lab.
+
+Verified 30 November 2026: the real Jaeger v3 query API returned all six spans with the expected cross-service parent relationship, Grafana provisioned the three dashboard panels and its Prometheus data-source proxy returned exactly one successful checkout. The Jaeger datasource configuration was also read back; its Grafana query integration was not exercised. This is a limited direct OTLP JSON fixture, not a production SDK, sampling, batching, all-service tracing or durable telemetry pipeline.

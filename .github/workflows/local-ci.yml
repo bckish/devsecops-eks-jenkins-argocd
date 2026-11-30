@@ -34,6 +34,8 @@ jobs:
         working-directory: platform/services/checkout
       - run: helm lint chart && helm template fintech chart > /dev/null
         working-directory: platform
+      - run: helm lint chart --set durablePayment.enabled=true && helm template fintech chart --set durablePayment.enabled=true >/dev/null && bash -n scripts/verify-durable-k8s.sh
+        working-directory: platform
       - run: bash -n scripts/gitops-fixture.sh && bash -n scripts/verify-gitops.sh
         working-directory: platform
       - run: docker compose up -d --build
@@ -46,6 +48,8 @@ jobs:
       - run: bash scripts/verify-outbox.sh
         working-directory: platform
       - run: bash scripts/verify-telemetry.sh
+        working-directory: platform
+      - run: bash scripts/verify-observability.sh
         working-directory: platform
   jenkins-local:
     runs-on: ubuntu-latest

@@ -1,0 +1,23 @@
+services:
+  checkout:
+    environment: {TRACE_LAB_ENABLED: '1'}
+  payment:
+    environment: {TRACE_LAB_ENABLED: '1'}
+  jaeger:
+    image: cr.jaegertracing.io/jaegertracing/jaeger:2.23.0
+  grafana:
+    image: grafana/grafana:13.3.2
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: "${LAB_OBS_PASSWORD:?Run verify-observability.sh}"
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+    volumes:
+      - ./telemetry/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./telemetry/grafana/dashboards:/var/lib/grafana/dashboards:ro
+  observability-probe:
+    image: python:3.13-alpine
+    profiles: [verification]
+    environment:
+      LAB_OBS_PASSWORD: "${LAB_OBS_PASSWORD:?Run verify-observability.sh}"
+    volumes:
+      - ./telemetry/verify_observability.py:/verify.py:ro

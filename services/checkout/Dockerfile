@@ -8,7 +8,7 @@ RUN npm run build
 
 FROM node:22-alpine
 WORKDIR /app
-COPY server.mjs ./
+COPY server.mjs trace.mjs ./
 COPY --from=build /app/dist ./dist
 USER node
 EXPOSE 8080
