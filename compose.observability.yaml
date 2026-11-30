@@ -3,6 +3,8 @@ services:
     environment: {TRACE_LAB_ENABLED: '1'}
   payment:
     environment: {TRACE_LAB_ENABLED: '1'}
+  notification:
+    environment: {TRACE_LAB_ENABLED: '1'}
   jaeger:
     image: cr.jaegertracing.io/jaegertracing/jaeger:2.23.0
   grafana:
