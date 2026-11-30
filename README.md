@@ -82,3 +82,12 @@ bash jenkins/verify-backup.sh
 ```
 
 The drill creates a source controller and named volume, waits for build #1 to succeed, stops the controller, and takes a checksum-verified archive of its dedicated `JENKINS_HOME`. It restores to a separate new volume and starts a second controller. Seeding is idempotent so the restored build history and account are not overwritten. Verified 29 November 2026: archive checksum, restored administrator authentication, successful build #1 and byte-identical archived HTML all passed. All test volumes and containers are removed. This is a cold backup of synthetic lab state, not an encrypted off-site backup, production recovery-time result or proof of live backup consistency.
+## Durable checkout and Kafka outbox overlay (local)
+
+```bash
+bash scripts/verify-outbox.sh
+```
+
+The optional Compose overlay replaces only the base mock payment adapter with a non-root SQLite-backed service, preserving the original checkout API contract. It writes the synthetic payment and outbox row atomically and serializes local database writes; identical IDs are idempotent while conflicting amounts return HTTP 409. Kafka is reachable only inside the temporary network. The fixture sends an order through the actual React gateway API, restarts the payment service, retries the same order, deliberately repeats one acknowledged outbox event before marking it sent, and verifies a separate SQLite projection contains one entry despite two deliveries. It removes only its own test containers and volumes.
+
+Verified 30 November 2026: all six services started; the actual checkout response was identical after payment restart, a conflicting amount was rejected, the relay retried the event, and the independent ledger projection retained exactly one synthetic record. The original Java ledger remains read-only and is not replaced by the projection. The overlay is a one-record, single-relay educational fixture, not the base Helm deployment, an automatic production worker, real payment processing or distributed exactly-once delivery.
