@@ -51,6 +51,11 @@ jobs:
         working-directory: platform
       - run: bash scripts/verify-observability.sh
         working-directory: platform
+  local-edge-cache:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash cdn/verify.sh
   jenkins-local:
     runs-on: ubuntu-latest
     steps:
