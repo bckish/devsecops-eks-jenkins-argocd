@@ -127,3 +127,12 @@ Verified 30 November 2026: the real Jaeger v3 query API returned all six spans w
 ### Notification and conflict trace extension
 
 The same command now enables server-side W3C context propagation in the notification service, validates nonzero sampled trace identifiers, and exercises a second checkout with a conflicting amount. Verified 30 November 2026: both notification unit tests passed; Jaeger returned seven success spans across checkout, durable payment and notification, with both server spans parented to their matching gateway client span. A separate HTTP 409 trace returned five spans, with checkout/client/payment error status and no notification call. Grafana's Prometheus proxy returned one success and one conflict. Raw synthetic order identifiers are absent from both traces. The ledger and fraud calls still have gateway client spans only; production SDK instrumentation and telemetry retention remain open.
+## Local React/TypeScript edge-cache lab
+
+```bash
+bash cdn/verify.sh
+```
+
+The real built checkout frontend runs behind two independent, non-root NGINX 1.30.8 reverse caches pinned by image digest. Only hashed JavaScript and CSS asset paths are cacheable. HTML, API routes, credential/cookie-bearing requests and absent assets are not stored. No ports are published; all requests run inside an isolated Docker network.
+
+Verified 30 November 2026: both edges returned a cold MISS and warm HIT with exact SHA-256 equality to origin assets; cookie, HTML and API requests bypassed cache, and repeated absent assets stayed MISS/404. After stopping the origin, both caches served the unchanged warm assets, while the uncached HTML correctly returned an upstream error. This demonstrates local CDN caching and origin-outage behavior, not CloudFront deployment, geographic edge latency, TLS or full site availability with origin offline.

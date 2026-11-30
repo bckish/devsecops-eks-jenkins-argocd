@@ -1,0 +1,20 @@
+x-edge: &edge
+  image: ghcr.io/nginx/nginx-unprivileged:1.30.8-alpine@sha256:00dd7b9d89a7683b2681184cbaa9535aa98d93d3a138ddd9ad323a16f000e35c
+  volumes: [./edge.conf:/etc/nginx/conf.d/default.conf:ro]
+  networks: [lab]
+  depends_on: [origin]
+services:
+  origin:
+    build: ../services/checkout
+    networks: [lab]
+  edge-a: *edge
+  edge-b: *edge
+  probe:
+    image: python:3.13-alpine
+    profiles: [probe]
+    volumes: [./verify.py:/verify.py:ro, evidence:/evidence]
+    networks: [lab]
+networks:
+  lab: {internal: true}
+volumes:
+  evidence:
