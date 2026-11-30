@@ -1,4 +1,5 @@
 {{- range .Values.services }}
+{{- $durable := and (eq .name "payment") $.Values.durablePayment.enabled }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -6,6 +7,9 @@ metadata:
   name: {{ .name }}
 spec:
   replicas: {{ if eq .name "checkout" }}{{ $.Values.checkoutReplicas }}{{ else }}1{{ end }}
+  {{- if $durable }}
+  strategy: {type: Recreate}
+  {{- end }}
   selector:
     matchLabels: {app: {{ .name }}}
   template:
@@ -17,10 +21,13 @@ spec:
         runAsNonRoot: true
         runAsUser: {{ .uid }}
         runAsGroup: {{ .uid }}
+        {{- if $durable }}
+        fsGroup: {{ .uid }}
+        {{- end }}
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: api
-          image: {{ .image | quote }}
+          image: {{ if $durable }}{{ $.Values.durablePayment.image | quote }}{{ else }}{{ .image | quote }}{{ end }}
           imagePullPolicy: IfNotPresent
           ports: [{name: http, containerPort: 8080}]
           readinessProbe: {httpGet: {path: {{ .probe }}, port: http}}
@@ -30,15 +37,19 @@ spec:
           {{- end }}
           resources:
             requests: {cpu: 25m, memory: 32Mi}
-            limits: {cpu: {{ .cpu | quote }}, memory: {{ .memory }}}
+            limits: {cpu: {{ if $durable }}"500m"{{ else }}{{ .cpu | quote }}{{ end }}, memory: {{ if $durable }}256Mi{{ else }}{{ .memory }}{{ end }}}
           securityContext:
             readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
             capabilities: {drop: [ALL]}
-          {{- if .temporaryVolume }}
+          {{- if $durable }}
+          volumeMounts: [{name: state, mountPath: /state}]
+          {{- else if .temporaryVolume }}
           volumeMounts: [{name: tmp, mountPath: /tmp}]
           {{- end }}
-      {{- if .temporaryVolume }}
+      {{- if $durable }}
+      volumes: [{name: state, persistentVolumeClaim: {claimName: payment-state}}]
+      {{- else if .temporaryVolume }}
       volumes: [{name: tmp, emptyDir: {sizeLimit: 64Mi}}]
       {{- end }}
 ---

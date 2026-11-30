@@ -1,15 +1,35 @@
 """Synthetic durable checkout payment adapter and local Kafka outbox."""
 import argparse
 import json
+import os
 import re
+import secrets
 import sqlite3
 import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from confluent_kafka import Consumer, Producer
 
 TOPIC = "checkout-outbox"
 STATE = "/state/payments.db"
+
+
+def payment_span(header, started, code):
+    if os.getenv("TRACE_LAB_ENABLED") != "1" or not re.fullmatch(r"00-[0-9a-f]{32}-[0-9a-f]{16}-01", header or ""):
+        return
+    _, trace_id, parent_id, _ = header.split("-")
+    if trace_id == "0" * 32 or parent_id == "0" * 16:
+        return
+    data = {"resourceSpans": [{"resource": {"attributes": [{"key": "service.name", "value": {"stringValue": "durable-payment"}}]},
+            "scopeSpans": [{"scope": {"name": "portfolio-lab"}, "spans": [{"traceId": trace_id, "spanId": secrets.token_hex(8), "parentSpanId": parent_id,
+            "name": "payment transaction", "kind": 2, "startTimeUnixNano": str(started), "endTimeUnixNano": str(time.time_ns()), "status": {"code": 1 if code < 400 else 2}}]}]}]}
+    try:
+        request = urllib.request.Request("http://jaeger:4318/v1/traces", data=json.dumps(data).encode(), headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=2) as response:
+            response.read(1024)
+    except OSError:
+        pass
 
 
 def connect():
@@ -60,6 +80,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path != "/payments":
             return self.send(404, {"error": "not found"})
+        started = time.time_ns()
         try:
             size = int(self.headers.get("Content-Length", "0"))
             if not 1 <= size <= 4096:
@@ -70,6 +91,7 @@ class Handler(BaseHTTPRequestHandler):
         except sqlite3.Error:
             code, value = 503, {"error": "local database unavailable"}
         self.send(code, value)
+        payment_span(self.headers.get("traceparent"), started, code)
 
 
 def relay(unmarked):

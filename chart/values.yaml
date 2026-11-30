@@ -1,4 +1,9 @@
 checkoutReplicas: 1
+durablePayment:
+  enabled: false
+  image: fintech-durable-payment:local
+  storageClass: standard
+  storage: 64Mi
 services:
   - {name: payment, image: 'fintech-payment:local', uid: 10001, memory: 64Mi, cpu: 100m, probe: /healthz}
   - {name: notification, image: 'fintech-notification:local', uid: 1000, memory: 128Mi, cpu: 100m, probe: /healthz}
