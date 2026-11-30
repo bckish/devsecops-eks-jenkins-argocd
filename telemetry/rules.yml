@@ -1,0 +1,7 @@
+groups:
+  - name: synthetic-checkout
+    rules:
+      - alert: SyntheticCheckoutDependencyError
+        expr: sum(fintech_checkout_requests_total{outcome="dependency_error"}) >= 1
+        labels: {severity: info}
+        annotations: {summary: Synthetic checkout dependency failure observed}
